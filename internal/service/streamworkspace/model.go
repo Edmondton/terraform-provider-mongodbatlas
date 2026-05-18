@@ -25,6 +25,22 @@ func newStreamWorkspaceCreateReq(ctx context.Context, plan *TFModel) (*admin.Str
 			Region:        dataProcessRegion.Region.ValueString(),
 		},
 	}
+	if !plan.FailoverRegions.IsNull() && !plan.FailoverRegions.IsUnknown() {
+		var failoverRegions []TFWorkspaceProcessRegionSpecModel
+		if diags := plan.FailoverRegions.ElementsAs(ctx, &failoverRegions, false); diags.HasError() {
+			return nil, diags
+		}
+
+		failoverDataRegions := make([]admin.StreamsDataProcessRegion, 0, len(failoverRegions))
+		for _, failoverRegion := range failoverRegions {
+			failoverDataRegions = append(failoverDataRegions, admin.StreamsDataProcessRegion{
+				CloudProvider: failoverRegion.CloudProvider.ValueString(),
+				Region:        failoverRegion.Region.ValueString(),
+			})
+		}
+
+		streamTenant.FailoverRegions = &failoverDataRegions
+	}
 	if !plan.StreamConfig.IsNull() && !plan.StreamConfig.IsUnknown() {
 		streamConfig := new(TFWorkspaceStreamConfigModel)
 		if diags := plan.StreamConfig.As(ctx, streamConfig, basetypes.ObjectAsOptions{}); diags.HasError() {
@@ -53,6 +69,22 @@ func newStreamWorkspaceUpdateReq(ctx context.Context, plan *TFModel) (*admin.Str
 	if diags := plan.DataProcessRegion.As(ctx, dataProcessRegion, basetypes.ObjectAsOptions{}); diags.HasError() {
 		return nil, diags
 	}
+	if !plan.FailoverRegions.IsNull() && !plan.FailoverRegions.IsUnknown() {
+		var failoverRegions []TFWorkspaceProcessRegionSpecModel
+		if diags := plan.FailoverRegions.ElementsAs(ctx, &failoverRegions, false); diags.HasError() {
+			return nil, diags
+		}
+
+		failoverDataRegions := make([]admin.StreamsDataProcessRegion, 0, len(failoverRegions))
+		for _, failoverRegion := range failoverRegions {
+			failoverDataRegions = append(failoverDataRegions, admin.StreamsDataProcessRegion{
+				CloudProvider: failoverRegion.CloudProvider.ValueString(),
+				Region:        failoverRegion.Region.ValueString(),
+			})
+		}
+
+		streamTenant.FailoverRegions = &failoverDataRegions
+	}
 	return &admin.StreamsTenantUpdateRequest{
 		CloudProvider: dataProcessRegion.CloudProvider.ValueStringPointer(),
 		Region:        dataProcessRegion.Region.ValueStringPointer(),
@@ -66,6 +98,7 @@ func (m *TFModel) FromInstanceModel(instanceModel *streaminstance.TFStreamInstan
 	m.WorkspaceName = instanceModel.InstanceName
 	m.ProjectID = instanceModel.ProjectID
 	m.DataProcessRegion = instanceModel.DataProcessRegion
+	m.FailoverRegions = instanceModel.FailoverRegions
 	if instanceModel.StreamConfig.IsNull() {
 		m.StreamConfig = types.ObjectNull(map[string]attr.Type{
 			"max_tier_size": types.StringType,
